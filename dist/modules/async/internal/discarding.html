@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Okkama standard library reference, generated from okkama man."><title>async/internal/discarding · Okkama reference</title><link rel="stylesheet" href="../../../assets/style.css"></head><body data-root="../../../" data-module="async/internal/discarding"><header><button id="menu" aria-label="Toggle module navigation" aria-expanded="false">☰</button><a class="brand" href="../../../index.html"><strong>0&lt;</strong> Okkama <span>REFERENCE</span></a><div class="searchbox"><label class="sr-only" for="search">Search modules and actions</label><input id="search" type="search" placeholder="Find a module or action…" autocomplete="off"><kbd>/</kbd><div id="results" hidden aria-live="polite"></div></div><div class="toplinks"><a href="https://okkama-lang.github.io/">okkama.</a><a href="https://github.com/Okkama-lang/okkama" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div><span class="version">okkama 0.7.4</span></header><div class="layout"><aside id="sidebar"><div class="nav-label">STANDARD LIBRARY</div><nav id="tree" aria-label="Modules"></nav></aside><main><div class="breadcrumb"><a href="../../../index.html">Reference</a> / async/internal/discarding</div><div class="internal-note"><strong>Internal module</strong> · Implementation detail. Not intended as a stable public API.</div><h1 id="async-internal-discarding">async/internal/discarding<a class="permalink" href="#async-internal-discarding" aria-label="Link to async/internal/discarding">#</a></h1><p>A group of futures that lets go of a child when it finishes, for std&#39;s long-lived owners: an HTTP server&#39;s connections, an HTTP/2 server&#39;s streams, an HTTP/2 session&#39;s holdings (#1291) and an HTTP client&#39;s connections (#1309).</p>
+<p><strong>Version:</strong> <code>v1.0.0</code></p>
+<h2 id="synopsis">Synopsis<a class="permalink" href="#synopsis" aria-label="Link to Synopsis">#</a></h2><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama"><b class="kw">let</b> connections <b class="kw">is</b> DiscardingFutureGroup&lt;<b class="kw">bool</b>&gt; = DiscardingFutureGroup();
+connections.start(Client(id: <span class="num">1</span>).serve());</code></pre></div><h2 id="description">Description<a class="permalink" href="#description" aria-label="Link to Description">#</a></h2><p>A group of futures that lets go of a child when it finishes, for std&#39;s
+long-lived owners: an HTTP server&#39;s connections, an HTTP/2 server&#39;s streams,
+an HTTP/2 session&#39;s holdings (#1291) and an HTTP client&#39;s connections (#1309).</p>
+<p>Internal to std; programs do not import it.</p>
+<p>Maintainer notes. <code>DiscardingFutureGroup&lt;T&gt;</code> is <code>async/scope</code>&#39;s
+<code>FutureGroup&lt;T&gt;</code> for owners that live as long as the program: <code>start()</code>
+takes the future, and a child that finishes is let go then, its result
+destroyed, instead of being kept until the group closes. Failures stay, and
+<code>wait()</code> reports them as <code>FutureGroup</code> does; a failure of the result&#39;s
+destroy is the child&#39;s. A child cancelled by the group&#39;s own <code>cancel()</code> is
+let go like a finished one. A child still running when the group closes is
+kept to the end of the program, as for any group, unless the group&#39;s own
+<code>cancel()</code> came first (also from its owner&#39;s destroy, after the close): such
+a child is let go when it ends with a success or that cancellation (#1309);
+a failure stays and is reported at the end, and what the child borrowed from
+the closing scope stays to the end of the program. Three limits:</p>
+<ul>
+<li>The scope that made the child keeps it while that scope is open: a
+finished child bound there (or a temporary of an open block) is only
+unlisted, and that scope destroys it when it closes.</li>
+<li>A child whose result or inputs own an object with an async destroy, an
+object with runtime state (an event, an atomic, a lock, a channel, a
+group), or eight or more resources kept together, stays until the group
+closes: between two turns nothing can await a destroy, and the check is
+kept cheap.</li>
+<li>A child that something other than a group&#39;s <code>wait()</code> awaits when it
+finishes is delivered to that awaiter and stays until the group closes.</li>
+</ul>
+<p>Values a closed scope lends a running child stay with the group until it
+closes: give the child fresh values it takes and destroys itself. A child
+the group holds is not handed to the root when it is also started in a
+group whose owner has already closed; this group lets it go.</p>
+<p>The runtime holds the group&#39;s state. The compiler binds this object by its
+module and name (lowering&#39;s intrinsic table and group declarations); its
+intrinsics keep the family of the other groups,
+<code>okkama.scope.DiscardingFutureGroup.*</code>. The runtime side is
+<code>sparrow-core/src/discarding.rs</code>.</p>
+<h2 id="public-api">Public API<a class="permalink" href="#public-api" aria-label="Link to Public API">#</a></h2><h3 id="object-discardingfuturegroup">object DiscardingFutureGroup<a class="permalink" href="#object-discardingfuturegroup" aria-label="Link to object DiscardingFutureGroup">#</a></h3><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama"><b class="kw">object</b> DiscardingFutureGroup&lt;T&gt; <b class="kw">does</b> Supervising&lt;T&gt;</code></pre></div><p>Futures started together that let go of a child when it finishes; failures are not lost.</p>
+<h4 id="discardingfuturegroup-discardingfuturegroup">DiscardingFutureGroup.DiscardingFutureGroup<a class="permalink" href="#discardingfuturegroup-discardingfuturegroup" aria-label="Link to DiscardingFutureGroup.DiscardingFutureGroup">#</a></h4><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama">DiscardingFutureGroup()</code></pre></div><p>An empty group.</p>
+<h4 id="discardingfuturegroup-start">DiscardingFutureGroup.start<a class="permalink" href="#discardingfuturegroup-start" aria-label="Link to DiscardingFutureGroup.start">#</a></h4><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama">start(origin <b class="kw">is</b> Future&lt;T&gt;) <b class="kw">is</b> <b class="kw">void</b></code></pre></div><p>Starts origin in the group, which takes it; FinishedFutureGroup after wait().</p>
+<h4 id="discardingfuturegroup-active">DiscardingFutureGroup.active<a class="permalink" href="#discardingfuturegroup-active" aria-label="Link to DiscardingFutureGroup.active">#</a></h4><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama">active() <b class="kw">is</b> <b class="kw">int</b></code></pre></div><p>How many are still running.</p>
+<h4 id="discardingfuturegroup-cancel">DiscardingFutureGroup.cancel<a class="permalink" href="#discardingfuturegroup-cancel" aria-label="Link to DiscardingFutureGroup.cancel">#</a></h4><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama">cancel() <b class="kw">is</b> <b class="kw">void</b></code></pre></div><p>Closes the group and asks every child to stop; wait() afterwards.</p>
+<h4 id="discardingfuturegroup-wait">DiscardingFutureGroup.wait<a class="permalink" href="#discardingfuturegroup-wait" aria-label="Link to DiscardingFutureGroup.wait">#</a></h4><div class="code-wrap"><button class="copy" type="button">Copy</button><pre><code class="language-okkama"><b class="kw">async</b> wait() <b class="kw">is</b> DiscardingFutureGroup&lt;T&gt;</code></pre></div><p>Closes the group and waits for every child; the first failure is thrown.</p>
+<footer>Generated from <code>okkama man</code>. The source comments are the source of truth. · <a href="https://okkama-lang.github.io/">okkama-lang.github.io</a> · <a href="https://github.com/Okkama-lang/okkama">Source on GitHub</a></footer></main><aside class="on-this-page"><div class="nav-label">ON THIS PAGE</div><a href="#synopsis">Synopsis</a><a href="#description">Description</a><a href="#public-api">Public API</a><a href="#object-discardingfuturegroup">object DiscardingFutureGroup</a></aside></div><script src="../../../assets/data.js"></script><script src="../../../assets/app.js"></script></body></html>

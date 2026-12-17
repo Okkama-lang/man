@@ -4,7 +4,8 @@ import {execFileSync} from 'node:child_process';
 import {marked, Renderer} from 'marked';
 const bin=process.env.OKKAMA_BIN || 'okkama';
 const run=(...a)=>execFileSync(bin,a,{encoding:'utf8',maxBuffer:16*1024*1024});
-const version=run('--version').trim();
+// The first line only: since 0.10.0 --version also prints the build and local paths.
+const version=run('--version').trim().split('\n')[0].trim();
 const index=run('man','--format','markdown','--no-pager');
 const modules=[...index.matchAll(/^- `([A-Za-z_][\w]*(?:\/[A-Za-z_][\w]*)*)`(?:: (.*))?$/gm)].map(m=>({path:m[1],summary:m[2]||'',internal:m[1].split('/').includes('internal')}));
 if(!modules.length || new Set(modules.map(m=>m.path)).size!==modules.length) throw Error('Invalid or empty module index');
